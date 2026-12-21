@@ -1,12 +1,43 @@
-__pycache__
-*.pyc
-*.pyo
-*.pyd
-.env
+# Version control & local tooling
 .git
 .gitignore
+.github
+.venv
+venv
+env
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Python bytecode & local caches
+__pycache__
+*.py[cod]
+*$py.class
+
+# Secrets & environment files (NEVER bake into Docker layers)
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+
+# Frontend dev dependencies & stale builds (built cleanly in Stage 1)
+frontend/node_modules
+frontend/dist
+frontend/.vite
 node_modules
-data/vector_store
+
+# Local data, uploads, SQLite DBs & logs
+data
 logs
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backups
+
+# Tests, docs & local screenshots
 tests
-data/
+docs
+Screenshot *.png
+docker-compose*.yml

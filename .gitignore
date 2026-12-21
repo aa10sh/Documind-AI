@@ -206,3 +206,24 @@ marimo/_static/
 marimo/_lsp/
 __marimo__/
 data/
+
+# DocuMind v2 Frontend & Local Artifacts
+node_modules/
+frontend/dist/
+frontend/.vite/
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Environment files (keep templates tracked!)
+.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
+
+# Test / build artifacts
+.pytest_cache/
+playwright-report/
+test-results/
+
