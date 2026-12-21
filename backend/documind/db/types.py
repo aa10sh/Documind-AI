@@ -36,8 +36,10 @@ class UUIDType(TypeDecorator):
 class EmbeddingVectorType(TypeDecorator):
     """Vector embedding column: pgvector Vector(dim) on PostgreSQL, JSON list on SQLite."""
 
-    impl = JSON
+    impl = Vector(1536)
     cache_ok = True
+    # Expose pgvector's cosine_distance (<=>) comparator for native HNSW index queries.
+    comparator_factory = Vector.comparator_factory
 
     def __init__(self, dimensions: int = 1536, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
