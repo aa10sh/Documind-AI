@@ -104,6 +104,15 @@ def test_alembic_pgvector_isolation_concurrency_idempotency_and_checkpoints():
             sha256_hash="3" * 64,
             status=DocumentStatus.COMPLETED.value,
         )
+        doc_b_queued = docs.create_document(
+            user_id=user_b.id,
+            original_filename="pg_queued.pdf",
+            storage_key=f"users/{user_b.id}/pg_queued.pdf",
+            content_type="application/pdf",
+            file_size_bytes=100,
+            sha256_hash="4" * 64,
+            status=DocumentStatus.UPLOADED.value,
+        )
         db.commit()
 
         # 3. Cross-process advisory lock job claim: global limit (1) takes precedence
@@ -117,7 +126,7 @@ def test_alembic_pgvector_isolation_concurrency_idempotency_and_checkpoints():
         db.commit()
 
         claimed_2, r2 = docs.try_claim_processing_job(
-            document_id=doc_b.id,
+            document_id=doc_b_queued.id,
             user_id=user_b.id,
             max_global_jobs=1,
             max_user_jobs=2,
