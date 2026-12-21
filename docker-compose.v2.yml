@@ -1,0 +1,27 @@
+# Local production-like PostgreSQL + pgvector service for DocuMind v2 integration testing.
+# Keeps legacy docker-compose.yml untouched until cutover.
+#
+# Usage:
+#   docker compose -f docker-compose.v2.yml up -d postgres
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: documind-v2-postgres
+    environment:
+      POSTGRES_DB: documind
+      POSTGRES_USER: documind
+      POSTGRES_PASSWORD: documind_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - documind_v2_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U documind -d documind"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  documind_v2_pgdata:

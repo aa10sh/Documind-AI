@@ -1,0 +1,6 @@
+# Development & testing dependencies for DocuMind AI v2
+-r requirements-v2.txt
+
+pytest>=8.3.3,<9.0.0
+pytest-asyncio>=0.24.0,<1.0.0
+ruff>=0.7.0,<1.0.0

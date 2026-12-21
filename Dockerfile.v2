@@ -1,0 +1,78 @@
+# =====================================================================
+# DocuMind AI v2 — Single-Service Production Dockerfile (Option B)
+# Serves compiled React SPA + FastAPI backend from one Render Free container.
+# Legacy root Dockerfile remains untouched until cutover approval.
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Stage 1: Build React + TypeScript + Vite frontend
+# ---------------------------------------------------------------------
+FROM node:22.14.0-slim AS frontend-build
+
+WORKDIR /build/frontend
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+RUN npm run build
+
+# ---------------------------------------------------------------------
+# Stage 2: Minimal Python 3.11 runtime with Tesseract (eng + hin)
+# ---------------------------------------------------------------------
+FROM python:3.11-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    TIKTOKEN_CACHE_DIR=/app/.tiktoken_cache
+
+# Runtime system packages only (no build-essential / compilers in final image):
+# - tesseract-ocr + eng/hin language packs for local free OCR
+# - libpq5 for psycopg PostgreSQL client compatibility
+# - tini for clean PID 1 signal forwarding (SIGTERM graceful shutdown on Render)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libpq5 \
+    tesseract-ocr \
+    tesseract-ocr-eng \
+    tesseract-ocr-hin \
+    tini \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install Python runtime dependencies (v2 only — zero legacy bloat)
+COPY backend/requirements-v2.txt /tmp/requirements-v2.txt
+RUN pip install --no-cache-dir -r /tmp/requirements-v2.txt \
+    && rm -f /tmp/requirements-v2.txt
+
+# Pre-cache tiktoken BPE encodings & emit explicit build-log verification for OCR + tiktoken
+RUN mkdir -p "${TIKTOKEN_CACHE_DIR}" \
+    && python -c "import subprocess, tiktoken; out = subprocess.check_output(['tesseract', '--list-langs'], text=True); print(out.strip()); langs = {ln.strip() for ln in out.splitlines()[1:] if ln.strip()}; missing = {'eng', 'hin'} - langs; assert not missing, f'Missing Tesseract langs: {missing}'; print('tiktoken cached:', tiktoken.get_encoding('o200k_base').name, tiktoken.get_encoding('cl100k_base').name)"
+
+# Copy only required v2 application code, migrations, ops scripts & compiled SPA
+COPY backend/__init__.py ./backend/__init__.py
+COPY backend/documind ./backend/documind
+COPY backend/alembic ./backend/alembic
+COPY backend/alembic.ini ./backend/alembic.ini
+COPY scripts ./scripts
+COPY --from=frontend-build /build/frontend/dist ./frontend/dist
+
+# Drop root privileges; no permanent user files are stored on container disk
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8000
+
+# Lightweight liveness probe (uses stdlib urllib; avoids waking sleeping DB)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+    CMD python -c "import os, urllib.request; port = os.getenv('PORT', '8000'); urllib.request.urlopen(f'http://127.0.0.1:{port}/api/v1/health', timeout=4).read()" || exit 1
+
+ENTRYPOINT ["/usr/bin/tini", "--"]
+
+# Single worker fits Render Free 512 MB RAM; exec ensures SIGTERM hits uvicorn directly
+CMD ["sh", "-c", "exec uvicorn backend.documind.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*' --workers 1 --timeout-graceful-shutdown 15"]
