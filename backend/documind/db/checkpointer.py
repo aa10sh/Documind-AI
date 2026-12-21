@@ -65,13 +65,14 @@ def open_checkpointer(
         return
 
     conn_str = _psycopg_conn_string(cfg.database_url)
-    # Supavisor transaction pooler compatibility: disable prepared statements when threshold == 0.
+    # Supavisor transaction pooler compatibility: psycopg3 uses None (NOT 0) to disable
+    # prepared statements (0 prepares immediately on the first execution).
     with PostgresSaver.from_conn_string(conn_str) as saver:
         if cfg.db_prepare_threshold == 0 and hasattr(saver, "conn"):
             try:
-                saver.conn.prepare_threshold = 0
+                saver.conn.prepare_threshold = None
             except (AttributeError, TypeError):
-                logger.warning("Could not set prepare_threshold=0 on PostgresSaver connection")
+                logger.warning("Could not set prepare_threshold=None on PostgresSaver connection")
         if run_setup:
             saver.setup()
         yield saver

@@ -55,7 +55,10 @@ def create_db_engine(settings: Settings | None = None) -> Engine:
     kwargs["pool_size"] = cfg.db_pool_size
     kwargs["max_overflow"] = cfg.db_max_overflow
     if cfg.db_prepare_threshold == 0:
-        kwargs["connect_args"] = {"prepare_threshold": 0}
+        # In psycopg3, prepare_threshold=0 prepares on the FIRST call, while
+        # prepare_threshold=None completely disables prepared statements (required
+        # for Supabase Supavisor transaction pooling on port 6543).
+        kwargs["connect_args"] = {"prepare_threshold": None}
     return create_engine(url, **kwargs)
 
 

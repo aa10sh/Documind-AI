@@ -46,7 +46,8 @@ def run_migrations_online() -> None:
     engine_kwargs: dict = {"poolclass": pool.NullPool, "future": True}
 
     if not url.startswith("sqlite") and settings.db_prepare_threshold == 0:
-        engine_kwargs["connect_args"] = {"prepare_threshold": 0}
+        # psycopg3 uses None (not 0) to disable prepared statements on Supavisor pooler.
+        engine_kwargs["connect_args"] = {"prepare_threshold": None}
 
     connectable = create_engine(url, **engine_kwargs)
 
